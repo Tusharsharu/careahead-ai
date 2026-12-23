@@ -4,14 +4,29 @@ The app must start even when the database is missing or down, so the engine
 is created lazily and every failure is turned into a simple status.
 """
 
+from collections.abc import Iterator
+from datetime import UTC, datetime
+
+from fastapi import HTTPException
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from app.config import get_database_url
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 _engine: Engine | None = None
+_tables_ready = False
+
+
+class Base(DeclarativeBase):
+    """Parent class for all tables (see app/models.py)."""
+
+
+def utcnow() -> datetime:
+    """Current UTC time without timezone info, the same in PostgreSQL and SQLite."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def normalize_database_url(raw_url: str) -> str:
@@ -46,6 +61,26 @@ def get_engine() -> Engine | None:
             connect_args={"connect_timeout": 5},
         )
     return _engine
+
+
+def create_tables(engine: Engine) -> None:
+    """Create any missing tables. Existing tables and data are kept."""
+    import app.models  # noqa: F401  (registers the tables on Base)
+
+    Base.metadata.create_all(engine)
+
+
+def get_db() -> Iterator[Session]:
+    """FastAPI dependency: one database session per request."""
+    global _tables_ready
+    engine = get_engine()
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database not connected")
+    if not _tables_ready:
+        create_tables(engine)
+        _tables_ready = True
+    with Session(engine) as db:
+        yield db
 
 
 def check_database() -> str:

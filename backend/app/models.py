@@ -1,0 +1,112 @@
+"""Database tables.
+
+Every health table belongs to one user. Deleting a user deletes all of
+their data (cascade), which is how "Delete all my data" works.
+"""
+
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base, utcnow
+
+ALL_DATA = "all, delete-orphan"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(60))
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    # Empty for demo users: they sign in with the demo button, not a password.
+    password_hash: Mapped[str | None] = mapped_column(String(300))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    sessions: Mapped[list["AuthSession"]] = relationship(
+        back_populates="user", cascade=ALL_DATA, passive_deletes=True
+    )
+    consents: Mapped[list["Consent"]] = relationship(cascade=ALL_DATA, passive_deletes=True)
+    profile: Mapped["UserProfile | None"] = relationship(cascade=ALL_DATA, passive_deletes=True)
+    allergies: Mapped[list["Allergy"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="Allergy.id"
+    )
+    conditions: Mapped[list["MedicalCondition"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="MedicalCondition.id"
+    )
+    medications: Mapped[list["Medication"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="Medication.id"
+    )
+
+
+def _user_fk() -> Mapped[int]:
+    return mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
+class AuthSession(Base):
+    """A signed-in browser. We store only a hash of the cookie token."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+    user: Mapped[User] = relationship(back_populates="sessions")
+
+
+class Consent(Base):
+    """One row each time the user gives or changes a consent."""
+
+    __tablename__ = "consents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    consent_type: Mapped[str] = mapped_column(String(30))  # "health_data" or "location"
+    version: Mapped[str] = mapped_column(String(20))
+    granted: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    age: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class Allergy(Base):
+    """Allergies and earlier bad reactions to a medicine, as the user reports them."""
+
+    __tablename__ = "allergies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    name: Mapped[str] = mapped_column(String(100))
+    reaction: Mapped[str | None] = mapped_column(String(200))
+
+
+class MedicalCondition(Base):
+    __tablename__ = "medical_conditions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    name: Mapped[str] = mapped_column(String(100))
+
+
+class Medication(Base):
+    """Medicines the user says they currently take. We never suggest medicines."""
+
+    __tablename__ = "medications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    name: Mapped[str] = mapped_column(String(100))
+    dose: Mapped[str | None] = mapped_column(String(100))
