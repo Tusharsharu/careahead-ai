@@ -1,14 +1,22 @@
+"use client";
+
 import Link from "next/link";
 import { CloudSun, MessageCircle, Phone, Watch } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/components/auth-provider";
 import { ScreenHeader } from "@/components/screen-header";
 import { SystemStatus } from "@/components/system-status";
 
 export default function HomePage() {
+  const { me } = useAuth();
+
   return (
     <>
-      <ScreenHeader title="Welcome to CareAhead" subtitle="Your personal health companion" />
+      <ScreenHeader
+        title={me ? `Hi, ${me.name}` : "Welcome to CareAhead"}
+        subtitle="Your personal health companion"
+      />
 
       <div className="space-y-4 px-5 pt-2">
         {/* Main action */}
