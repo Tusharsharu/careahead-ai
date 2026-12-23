@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { AuthProvider } from "@/components/auth-provider";
 import { BottomNav } from "@/components/bottom-nav";
 import "./globals.css";
 
@@ -43,8 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       {/* On a laptop the grey backdrop frames a centred, phone-width app */}
       <body className="min-h-dvh bg-background sm:bg-slate-200">
         <div className="relative mx-auto min-h-dvh w-full max-w-[430px] bg-background sm:shadow-2xl">
-          <main className="pb-[calc(5rem+env(safe-area-inset-bottom))]">{children}</main>
-          <BottomNav />
+          <AuthProvider>
+            <main>{children}</main>
+            <BottomNav />
+          </AuthProvider>
         </div>
       </body>
     </html>
