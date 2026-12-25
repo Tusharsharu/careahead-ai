@@ -47,6 +47,36 @@ Reasons are stored as rule ids only (for example `red_flag:chest_pain`), never a
 
 112 is India's national emergency number. 14416 is Tele-MANAS, the Government of India's mental health helpline. Check both numbers again before launch.
 
+## Next-step text for each level (`routes/chat.py`)
+
+Written by us, not by the AI. Shown under every result.
+
+- **Green:** "This looks like a low-concern pattern. Rest, drink water and keep an eye on how you feel. Check in again if it gets worse or something new appears."
+- **Yellow:** "Please talk to a doctor soon about this. If it gets worse, or you notice any warning sign such as chest pain or trouble breathing, call 112."
+- **Red:** the emergency response above. On red, the AI's reply is hidden, so only the fixed emergency text and the "Call 112" button are shown.
+
+## What the AI is allowed to do (`ai.py`)
+
+- It gets the user's message, the warning-sign answers, and the age, conditions, allergies and medicines from the profile. It never gets the user's name or email.
+- It must answer in a fixed format (structured output): a short reply, the symptoms it noticed, and a suggested level.
+- The system prompt tells it never to diagnose, never to name or dose a medicine, and not to invent medical facts.
+- Its suggested level can only raise the final level. Its symptoms are checked again against the red-flag rules.
+- If the AI fails, times out, refuses, or returns bad output, the result is yellow.
+
+## Demo AI (`demo_ai.py`)
+
+When no Claude API key is set, a rule-based demo replaces the AI. The app labels its reply "Demo". It does not understand language: it looks for a short list of everyday symptom phrases (English, Hindi, Hinglish) and fills in a fixed reply. It never names a disease or a medicine.
+
+Its suggested level, which, like the AI's, can only raise the final level:
+
+| Situation | Suggested level |
+|---|---|
+| "All good" phrase and no symptom found | Green |
+| Only everyday symptoms (cough, cold or runny nose, sneezing, sore throat, headache, tiredness, poor sleep), and no long-term condition in the profile | Green |
+| Any other symptom (for example fever, vomiting, loose motions, dizziness) | Yellow |
+| Any symptom, and a long-term condition in the profile | Yellow |
+| Nothing it can recognise | Yellow |
+
 ## Fixed warning-sign questions (`questions.py`)
 
 Answers: yes, no, not sure.
