@@ -31,7 +31,7 @@ function capitalise(text: string) {
 
 export async function api<T = void>(
   path: string,
-  options: { method?: string; body?: unknown } = {}
+  options: { method?: string; body?: unknown; timeoutMs?: number } = {}
 ): Promise<T> {
   let response: Response;
   try {
@@ -40,7 +40,7 @@ export async function api<T = void>(
       headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
     });
   } catch {
     throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
@@ -77,6 +77,34 @@ export type Profile = {
   conditions: { name: string }[];
   medications: { name: string; dose: string | null }[];
 };
+
+export type Level = "green" | "yellow" | "red";
+export type Answer = "yes" | "no" | "not_sure";
+
+export type CheckResult = {
+  check_in_id: number;
+  level: Level;
+  reply: string | null; // the AI's words; null when the AI was skipped
+  next_step: string; // fixed text from our safety rules
+  symptoms: string[];
+  ai_used: boolean; // true only when the real Claude reply was used
+  reply_source: "claude" | "demo" | null; // "demo" means the rule-based demo AI
+};
+
+export type CheckResponse = {
+  status: "questions" | "result";
+  questions: { id: string; text: string }[];
+  result: CheckResult | null;
+};
+
+export function runCheck(message: string, answers?: Record<string, Answer>) {
+  // The AI can take a while, so this call gets a longer time limit.
+  return api<CheckResponse>("/chat/check", {
+    method: "POST",
+    body: { message, answers },
+    timeoutMs: 90_000,
+  });
+}
 
 export type DemoUserKey = "aman" | "priya" | "rahul" | "sunita";
 
