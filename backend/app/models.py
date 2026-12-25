@@ -6,7 +6,7 @@ their data (cascade), which is how "Delete all my data" works.
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, utcnow
@@ -38,6 +38,9 @@ class User(Base):
     )
     medications: Mapped[list["Medication"]] = relationship(
         cascade=ALL_DATA, passive_deletes=True, order_by="Medication.id"
+    )
+    check_ins: Mapped[list["CheckIn"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="CheckIn.id"
     )
 
 
@@ -110,3 +113,20 @@ class Medication(Base):
     user_id: Mapped[int] = _user_fk()
     name: Mapped[str] = mapped_column(String(100))
     dose: Mapped[str | None] = mapped_column(String(100))
+
+
+class CheckIn(Base):
+    """One symptom check: what the user wrote and the level the rules gave."""
+
+    __tablename__ = "check_ins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    message: Mapped[str] = mapped_column(Text)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)  # warning-sign question answers
+    symptoms: Mapped[list] = mapped_column(JSON, default=list)  # extracted by the AI
+    level: Mapped[str] = mapped_column(String(10))  # "green", "yellow" or "red"
+    reasons: Mapped[list] = mapped_column(JSON, default=list)  # rule ids only
+    reply: Mapped[str | None] = mapped_column(Text)  # the AI's reply, if it was used
+    ai_used: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
