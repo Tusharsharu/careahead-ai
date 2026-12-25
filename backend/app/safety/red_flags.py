@@ -161,7 +161,7 @@ def normalise(text: str) -> list[str]:
     return [SAME_WORD.get(word, word) for word in text.split()]
 
 
-def _matches(words: list[str], phrase: list[str]) -> bool:
+def phrase_matches(words: list[str], phrase: list[str]) -> bool:
     """True if the phrase words appear in order, with small gaps allowed."""
     for start, word in enumerate(words):
         if not word.startswith(phrase[0]):
@@ -189,5 +189,5 @@ def find_red_flags(text: str) -> list[RedFlagRule]:
     return [
         rule
         for rule, phrases in _NORMALISED_RULES
-        if any(_matches(words, phrase) for phrase in phrases)
+        if any(phrase_matches(words, phrase) for phrase in phrases)
     ]
