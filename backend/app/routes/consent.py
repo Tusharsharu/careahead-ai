@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import current_user
-from app.consent import CONSENT_VERSION
+from app.consent import CONSENT_VERSION, user_with_consent
 from app.db import get_db
 from app.models import Consent, User
 
@@ -39,4 +39,20 @@ def give_consent(
                 granted=granted,
             )
         )
+    db.commit()
+
+
+class LocationConsentIn(BaseModel):
+    granted: bool
+
+
+@router.post("/consent/location", status_code=204)
+def change_location_consent(
+    body: LocationConsentIn, user: User = Depends(user_with_consent), db: Session = Depends(get_db)
+) -> None:
+    """Turn location use on or off. Turning it off also forgets the saved city."""
+    db.add(Consent(user_id=user.id, consent_type="location", version=CONSENT_VERSION,
+                   granted=body.granted))
+    if not body.granted and user.location is not None:
+        db.delete(user.location)
     db.commit()

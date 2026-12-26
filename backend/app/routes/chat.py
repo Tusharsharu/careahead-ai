@@ -18,6 +18,8 @@ from app import ai, demo_ai
 from app.consent import user_with_consent
 from app.db import get_db
 from app.models import CheckIn, User
+from app.routes.environment import current_conditions
+from app.safety.air import poor_air_with_breathing_symptom
 from app.safety.assess import RED, assess, check_message
 from app.safety.questions import WARNING_QUESTIONS
 from app.safety.red_flags import EMERGENCY_RESPONSE
@@ -121,12 +123,18 @@ def run_check(
         claude = demo_ai.demo_check(message, answers, profile)
         source = "demo"
 
-    # Step 5: the rules decide.
+    # Step 5: the rules decide. Poor air only counts with location consent.
+    symptoms = claude.symptoms if claude else []
+    current = current_conditions(db, user)
+    aqi = current.air.us_aqi if current and current.air else None
     result = assess(
         message,
         answers=answers,
         extracted_symptoms=claude.symptoms if claude else None,
         llm_level=claude.suggested_level if claude else None,
+        poor_air_breathing=poor_air_with_breathing_symptom(
+            aqi, profile["conditions"], [message, *symptoms]
+        ),
     )
     if result.level == RED:
         reply, shown_source = None, None  # on red, show only the fixed emergency text
@@ -137,7 +145,6 @@ def run_check(
         shown_source = source
         next_step = NEXT_STEPS[result.level]
 
-    symptoms = claude.symptoms if claude else []
     saved = _save(db, user, message=message, answers=answers, symptoms=symptoms,
                   level=result.level, reasons=result.reasons,
                   reply=claude.reply if claude else None, ai_used=source == "claude")
@@ -145,3 +152,4 @@ def run_check(
         check_in_id=saved.id, level=result.level, reply=reply, next_step=next_step,
         symptoms=symptoms, ai_used=source == "claude", reply_source=shown_source,
     ))
+

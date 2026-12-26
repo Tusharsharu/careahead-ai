@@ -5,6 +5,7 @@ The rules decide, not the LLM:
 - A red flag in the message, an extracted symptom or a "yes" answer is red.
 - Missing or unclear information, or no usable LLM result, is at least yellow.
 - Fitness band data can raise the level but never lower it.
+- Poor air + a breathing condition + a cough-type symptom is at least yellow.
 """
 
 from dataclasses import dataclass, field
@@ -49,6 +50,7 @@ def assess(
     extracted_symptoms: list[str] | None = None,
     llm_level: str | None = None,
     band_level: str | None = None,
+    poor_air_breathing: bool = False,
 ) -> Assessment:
     """The final level. The LLM and band data can only raise it."""
     level = GREEN
@@ -86,5 +88,10 @@ def assess(
     # Fitness band insight (demo data).
     if band_level in LEVELS:
         level = _raise(level, band_level)
+
+    # Air quality rule (app/safety/air.py), worked out by the caller.
+    if poor_air_breathing:
+        level = _raise(level, YELLOW)
+        reasons.append("poor_air_breathing")
 
     return Assessment(level=level, reasons=reasons, emergency_response=response)

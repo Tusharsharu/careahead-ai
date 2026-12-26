@@ -13,6 +13,15 @@ from app.db import Base, create_tables, get_db
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Tests never call Open-Meteo. A test can set its own fake weather."""
+    from app import environment
+
+    monkeypatch.setattr(environment, "fetch_conditions", lambda city: None)
+    environment._cache.clear()
+
+
 @pytest.fixture
 def client():
     engine = create_engine(
