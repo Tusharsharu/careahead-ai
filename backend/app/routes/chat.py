@@ -8,10 +8,12 @@
 5. The rules set the final level. The AI can never lower it.
 """
 
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import ai, demo_ai
@@ -153,3 +155,16 @@ def run_check(
         symptoms=symptoms, ai_used=source == "claude", reply_source=shown_source,
     ))
 
+
+class LastCheck(BaseModel):
+    level: Literal["green", "yellow", "red"]
+    created_at: datetime
+
+
+@router.get("/last", response_model=LastCheck | None)
+def last_check(user: User = Depends(user_with_consent), db: Session = Depends(get_db)) -> LastCheck | None:
+    """The latest check's level and time, for the home screen. No message text."""
+    latest = db.scalar(
+        select(CheckIn).where(CheckIn.user_id == user.id).order_by(CheckIn.id.desc()).limit(1)
+    )
+    return LastCheck(level=latest.level, created_at=latest.created_at) if latest else None

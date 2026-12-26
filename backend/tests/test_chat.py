@@ -177,3 +177,11 @@ def test_prompt_wraps_the_message_and_has_no_name():
     prompt = ai.build_prompt("I have a cold", ALL_NO, {"age": 30})
     assert "<user_message>\nI have a cold\n</user_message>" in prompt
     assert "name" not in prompt
+
+
+def test_last_check_gives_only_level_and_time(user, fake):
+    assert user.get("/chat/last").json() is None
+    check(user, "I have chest pain")
+    body = user.get("/chat/last").json()
+    assert set(body) == {"level", "created_at"}
+    assert body["level"] == "red"
