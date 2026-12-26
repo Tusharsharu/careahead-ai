@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CloudSun, MessageCircle, Phone, Watch } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { MessageCircle, Phone } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/components/auth-provider";
 import { ScreenHeader } from "@/components/screen-header";
 import { SystemStatus } from "@/components/system-status";
+import { BandCard } from "@/components/band-card";
+import { LastCheckCard } from "@/components/last-check-card";
+import { WeatherCard } from "@/components/weather-card";
 
 export default function HomePage() {
   const { me } = useAuth();
@@ -52,28 +54,12 @@ export default function HomePage() {
           </CardContent>
         </Card>
 
-        {/* Upcoming features: no fake data */}
-        <div className="grid grid-cols-2 gap-3">
-          <UpcomingCard icon={<CloudSun className="size-5" />} title="Weather & air quality" />
-          <UpcomingCard icon={<Watch className="size-5" />} title="Fitness band (Demo)" />
-        </div>
+        <LastCheckCard />
+        <WeatherCard />
+        <BandCard />
 
         <SystemStatus />
       </div>
     </>
-  );
-}
-
-function UpcomingCard({ icon, title }: { icon: React.ReactNode; title: string }) {
-  return (
-    <Card size="sm" className="gap-2">
-      <CardContent className="space-y-2">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary" aria-hidden>
-          {icon}
-        </span>
-        <p className="font-medium leading-snug">{title}</p>
-        <Badge variant="secondary">Coming soon</Badge>
-      </CardContent>
-    </Card>
   );
 }

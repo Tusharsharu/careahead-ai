@@ -106,6 +106,43 @@ export function runCheck(message: string, answers?: Record<string, Answer>) {
   });
 }
 
+export type LastCheck = { level: Level; created_at: string } | null;
+
+// ---- Weather and air quality ----
+
+export type City = { key: string; name: string };
+
+export type Environment = {
+  location_consent: boolean;
+  city: City | null;
+  weather: { temperature_c: number; humidity: number; description: string } | null;
+  air: { us_aqi: number; category: string; poor: boolean; demo: boolean } | null;
+  alert: string | null; // fixed text from our air-quality rule
+};
+
+// ---- Fitness band (always demo data) ----
+
+export type BandDay = { day: string; resting_hr: number; sleep_minutes: number; steps: number };
+
+export type BandChange = {
+  metric: "sleep" | "resting_hr" | "steps";
+  usual: number;
+  recent: number;
+  text: string;
+};
+
+export type Band = {
+  connected: boolean;
+  demo: true;
+  days: BandDay[];
+  insight: {
+    enough_data: boolean;
+    check_in: boolean;
+    changes: BandChange[];
+    why_shown: string | null;
+  } | null;
+};
+
 export type DemoUserKey = "aman" | "priya" | "rahul" | "sunita";
 
 export function getHealth() {

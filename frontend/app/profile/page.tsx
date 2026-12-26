@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, ApiError, type Profile } from "@/lib/api";
+import { api, ApiError, type City, type Environment, type Profile } from "@/lib/api";
 
 // Form rows carry a local key so React can track them while the user edits.
 type Row = { key: string; name: string; extra: string };
@@ -187,6 +187,7 @@ export default function ProfilePage() {
           </form>
         )}
 
+        <LocationCard />
         <AccountCard />
       </div>
     </>
@@ -265,6 +266,93 @@ function ListCard({
   );
 }
 
+function LocationCard() {
+  const { me, refresh } = useAuth();
+  const [cities, setCities] = useState<City[]>([]);
+  const [city, setCity] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const allowed = me?.location_consent ?? false;
+
+  useEffect(() => {
+    api<City[]>("/environment/cities").then(setCities, () => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!allowed) return;
+    api<Environment>("/environment").then((e) => setCity(e.city?.key ?? ""), () => undefined);
+  }, [allowed]);
+
+  async function setAllowed(granted: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/consent/location", { method: "POST", body: { granted } });
+      if (!granted) setCity("");
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save.");
+    }
+    setBusy(false);
+  }
+
+  async function pickCity(key: string) {
+    setCity(key);
+    setError(null);
+    try {
+      await api("/environment/city", { method: "PUT", body: { city: key } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save your city.");
+    }
+  }
+
+  return (
+    <Card id="location" className="scroll-mt-24">
+      <CardHeader>
+        <CardTitle>Location</CardTitle>
+        <CardDescription>
+          Used only for local weather and air-quality alerts. We save the city you pick, not your exact location.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {allowed ? (
+          <>
+            <Label htmlFor="city">Your city</Label>
+            <select
+              id="city"
+              value={city}
+              onChange={(e) => pickCity(e.target.value)}
+              className={`${inputClass} w-full border`}
+            >
+              <option value="" disabled>
+                Pick a city
+              </option>
+              {cities.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="outline"
+              onClick={() => setAllowed(false)}
+              disabled={busy}
+              className="h-11 w-full rounded-xl"
+            >
+              Stop using my location
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={() => setAllowed(true)} disabled={busy} className="h-11 w-full rounded-xl">
+            {busy ? "Saving…" : "Allow location use"}
+          </Button>
+        )}
+        <FormError message={error} />
+      </CardContent>
+    </Card>
+  );
+}
+
 function AccountCard() {
   const { me, refresh } = useAuth();
   const [confirming, setConfirming] = useState(false);
@@ -313,8 +401,8 @@ function AccountCard() {
           <div className="space-y-3 rounded-xl bg-destructive/10 p-4">
             <p className="text-sm">
               {me?.is_demo
-                ? "This resets the demo user: their profile, consent and sessions are deleted and they start fresh next time."
-                : "This permanently deletes your account, profile and consent records. It cannot be undone."}
+                ? "This resets the demo user: their profile, check-ins, band data, consent and sessions are deleted and they start fresh next time."
+                : "This permanently deletes your account, profile, check-ins, band data, city and consent records. It cannot be undone."}
             </p>
             <FormError message={error} />
             <div className="flex gap-2">
