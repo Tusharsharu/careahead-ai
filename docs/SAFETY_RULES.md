@@ -6,7 +6,7 @@
 
 CareAhead is not an emergency service and does not diagnose or prescribe.
 
-The code is in `backend/app/safety/`. Tests are in `backend/tests/test_safety.py`.
+The code is in `backend/app/safety/`. Tests are in `backend/tests/` (`test_safety.py`, `test_environment.py`, `test_band.py`).
 
 ## Message flow
 
@@ -28,6 +28,7 @@ The level starts at green and can only go up.
 | LLM failed, or gave no valid level | At least yellow |
 | LLM level (green / yellow / red) | Can raise, never lower |
 | Fitness band insight (demo data) | Can raise, never lower |
+| Poor air + breathing condition + cough-type symptom (see below) | At least yellow |
 
 Reasons are stored as rule ids only (for example `red_flag:chest_pain`), never as the user's words.
 
@@ -76,6 +77,77 @@ Its suggested level, which, like the AI's, can only raise the final level:
 | Any other symptom (for example fever, vomiting, loose motions, dizziness) | Yellow |
 | Any symptom, and a long-term condition in the profile | Yellow |
 | Nothing it can recognise | Yellow |
+
+## Air quality (`air.py`)
+
+Weather and air quality come from Open-Meteo (free, no API key), called only
+from the backend. We send only the coordinates of the city the user picked
+from a fixed list, never anything about the user. Location is used only
+with location consent; turning it off also deletes the saved city.
+
+**AQI categories.** Open-Meteo gives the US AQI, so we use the US EPA AQI
+categories:
+
+| US AQI | Category |
+|---|---|
+| 0–50 | Good |
+| 51–100 | Moderate |
+| 101–150 | Unhealthy for sensitive groups |
+| 151–200 | Unhealthy |
+| 201–300 | Very unhealthy |
+| 301 and up | Hazardous |
+
+"Poor air" in our rules means a US AQI of 101 or more ("Unhealthy for
+sensitive groups" and above). The US EPA counts people with lung conditions
+such as asthma as a sensitive group.
+
+**Chat rule.** Poor air + a breathing condition in the profile (asthma or
+COPD: `asthma`, `copd`, `दमा`, `अस्थमा`) + a cough-type symptom in the
+message or the extracted symptoms (`cough`, `wheez`, `khansi`, `khasi`,
+`खांसी`, `खाँसी`) gives at least yellow (reason `poor_air_breathing`).
+It can never lower a level. If the weather service fails, the rule is
+simply not applied; the other rules still decide.
+
+**Home screen alert.** Shown for poor air + a breathing condition:
+
+> Air quality in {city} is "{category}" today (US AQI {aqi}). Your profile
+> lists a breathing condition, and the US EPA counts people with lung
+> conditions such as asthma as more sensitive to poor air. Consider spending
+> less time doing heavy activity outdoors, and follow any plan your doctor
+> has given you. If you have trouble breathing, call 112.
+
+**Demo AQI.** Demo user Rahul always gets a fixed US AQI of 172
+("Unhealthy"), shown with a "Demo" label, so the demo works on any day.
+Everyone else, including the other demo users, gets the real value.
+
+## Fitness band insights (`band_rules.py`) — Demo
+
+There is no real band. "Connect Band (Demo)" saves 14 days of sample data
+(`band_demo.py`).
+
+- **Usual** = the median of every day before the last 3 days (at least 7 days needed).
+- **Recent** = the last 3 days. A change counts only if **all 3 days** show it.
+
+| Metric | Change that is shown |
+|---|---|
+| Sleep | At least 20% below the usual |
+| Resting heart rate | At least 5 bpm above the usual |
+| Steps | At least 50% below the usual |
+
+These thresholds were chosen by us for the prototype. **They are not
+clinical thresholds.**
+
+A band change never sets a level. It shows an insight card (what changed,
+why it is shown) and asks the user to do a symptom check-in; the chat rules
+then decide the level. Normal band data never cancels or lowers a red flag.
+The text is made from fixed templates; no AI writes it.
+
+| Demo user | Band story | Expected result |
+|---|---|---|
+| Aman | Normal | No insight |
+| Priya | 3 nights of short sleep, resting heart rate above her usual | Check-in, then green when she feels fine |
+| Rahul | 3 days of much lower steps (and the demo AQI above) | Check-in; a mild cough is yellow |
+| Sunita | Normal | No insight; chest pain is still red |
 
 ## Fixed warning-sign questions (`questions.py`)
 
