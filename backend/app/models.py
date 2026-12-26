@@ -4,9 +4,9 @@ Every health table belongs to one user. Deleting a user deletes all of
 their data (cascade), which is how "Delete all my data" works.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, utcnow
@@ -41,6 +41,10 @@ class User(Base):
     )
     check_ins: Mapped[list["CheckIn"]] = relationship(
         cascade=ALL_DATA, passive_deletes=True, order_by="CheckIn.id"
+    )
+    location: Mapped["UserLocation | None"] = relationship(cascade=ALL_DATA, passive_deletes=True)
+    band_readings: Mapped[list["BandReading"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="BandReading.day"
     )
 
 
@@ -130,3 +134,27 @@ class CheckIn(Base):
     reply: Mapped[str | None] = mapped_column(Text)  # the AI's reply, if it was used
     ai_used: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserLocation(Base):
+    """The city the user picked for weather and air quality. Saved only with location consent."""
+
+    __tablename__ = "user_locations"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    city: Mapped[str] = mapped_column(String(40))  # a key from app/environment.py CITIES
+
+
+class BandReading(Base):
+    """One day of fitness band data. Demo data only: there is no real band."""
+
+    __tablename__ = "band_readings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    day: Mapped[date] = mapped_column(Date)
+    resting_hr: Mapped[int] = mapped_column(Integer)  # beats per minute
+    sleep_minutes: Mapped[int] = mapped_column(Integer)
+    steps: Mapped[int] = mapped_column(Integer)
