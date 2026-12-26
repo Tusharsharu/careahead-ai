@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import check_database
-from app.routes import auth, chat, consent, environment, profile
+from app.routes import auth, band, chat, consent, environment, profile
 
 app = FastAPI(title="CareAhead AI API")
 
@@ -25,6 +25,7 @@ app.include_router(consent.router)
 app.include_router(profile.router)
 app.include_router(chat.router)
 app.include_router(environment.router)
+app.include_router(band.router)
 
 
 @app.exception_handler(SQLAlchemyError)
