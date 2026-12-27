@@ -19,10 +19,12 @@ from sqlalchemy.orm import Session
 from app import ai, demo_ai
 from app.consent import user_with_consent
 from app.db import get_db
-from app.models import CheckIn, User
+from app.db import utcnow
+from app.models import CheckIn, FollowUp, User
 from app.routes.environment import current_conditions
 from app.safety.air import poor_air_with_breathing_symptom
 from app.safety.assess import RED, assess, check_message
+from app.safety.follow_up import FOLLOW_UP_AFTER, needs_follow_up
 from app.safety.questions import WARNING_QUESTIONS
 from app.safety.red_flags import EMERGENCY_RESPONSE
 
@@ -66,6 +68,7 @@ class CheckResult(BaseModel):
     symptoms: list[str]
     ai_used: bool  # True only when the real Claude reply was used
     reply_source: Literal["claude", "demo"] | None  # shown as a label in the app
+    follow_up_due_at: datetime | None = None  # set for yellow: we ask again later
 
 
 class CheckResponse(BaseModel):
@@ -82,6 +85,18 @@ def _profile_for_ai(user: User) -> dict:
         "allergies": [a.name for a in user.allergies],
         "medicines_taken": [m.name for m in user.medications],
     }
+
+
+def _add_follow_up(db: Session, user: User, check_in: CheckIn) -> datetime:
+    """A newer follow-up replaces any older one the user has not answered yet."""
+    now = utcnow()
+    for old in user.follow_ups:
+        if old.answer is None:
+            old.answer, old.answered_at = "replaced", now
+    follow_up = FollowUp(user_id=user.id, check_in_id=check_in.id, due_at=now + FOLLOW_UP_AFTER)
+    db.add(follow_up)
+    db.commit()
+    return follow_up.due_at
 
 
 def _save(db: Session, user: User, **fields) -> CheckIn:
@@ -150,9 +165,11 @@ def run_check(
     saved = _save(db, user, message=message, answers=answers, symptoms=symptoms,
                   level=result.level, reasons=result.reasons,
                   reply=claude.reply if claude else None, ai_used=source == "claude")
+    due_at = _add_follow_up(db, user, saved) if needs_follow_up(result.level) else None
     return CheckResponse(status="result", result=CheckResult(
         check_in_id=saved.id, level=result.level, reply=reply, next_step=next_step,
         symptoms=symptoms, ai_used=source == "claude", reply_source=shown_source,
+        follow_up_due_at=due_at,
     ))
 
 
