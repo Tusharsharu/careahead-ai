@@ -46,6 +46,13 @@ class User(Base):
     band_readings: Mapped[list["BandReading"]] = relationship(
         cascade=ALL_DATA, passive_deletes=True, order_by="BandReading.day"
     )
+    follow_ups: Mapped[list["FollowUp"]] = relationship(cascade=ALL_DATA, passive_deletes=True)
+    doctor_reviews: Mapped[list["DoctorReview"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="DoctorReview.id"
+    )
+    medicine_orders: Mapped[list["MedicineOrder"]] = relationship(
+        cascade=ALL_DATA, passive_deletes=True, order_by="MedicineOrder.id"
+    )
 
 
 def _user_fk() -> Mapped[int]:
@@ -158,3 +165,51 @@ class BandReading(Base):
     resting_hr: Mapped[int] = mapped_column(Integer)  # beats per minute
     sleep_minutes: Mapped[int] = mapped_column(Integer)
     steps: Mapped[int] = mapped_column(Integer)
+
+
+def _check_in_fk() -> Mapped[int]:
+    return mapped_column(ForeignKey("check_ins.id", ondelete="CASCADE"), index=True)
+
+
+class FollowUp(Base):
+    """Asks "How are you feeling now?" some time after a yellow check."""
+
+    __tablename__ = "follow_ups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    check_in_id: Mapped[int] = _check_in_fk()
+    due_at: Mapped[datetime] = mapped_column(DateTime)
+    # None until answered: "better", "same", "worse", or "replaced" by a newer follow-up.
+    answer: Mapped[str | None] = mapped_column(String(10))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class DoctorReview(Base):
+    """Demo only: a fictional doctor looks at a check-in summary. No real doctor."""
+
+    __tablename__ = "doctor_reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    check_in_id: Mapped[int] = _check_in_fk()
+    summary: Mapped[dict] = mapped_column(JSON)  # what the doctor sees
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending, approved, declined
+    note: Mapped[str | None] = mapped_column(Text)  # fixed text, see routes/doctor.py
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class MedicineOrder(Base):
+    """Demo only: a refill of medicines already in the profile. Nothing is really ordered."""
+
+    __tablename__ = "medicine_orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_fk()
+    review_id: Mapped[int] = mapped_column(
+        ForeignKey("doctor_reviews.id", ondelete="CASCADE"), unique=True  # one order per approval
+    )
+    items: Mapped[list] = mapped_column(JSON)  # [{"name": ..., "dose": ...}]
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
