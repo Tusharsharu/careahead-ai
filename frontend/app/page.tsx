@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { MessageCircle, Phone } from "lucide-react";
+import { ChevronRight, MessageCircle, Phone, Stethoscope } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/components/auth-provider";
 import { ScreenHeader } from "@/components/screen-header";
 import { SystemStatus } from "@/components/system-status";
 import { BandCard } from "@/components/band-card";
+import { FollowUpBanner } from "@/components/follow-up-banner";
 import { LastCheckCard } from "@/components/last-check-card";
 import { WeatherCard } from "@/components/weather-card";
 
@@ -54,9 +56,20 @@ export default function HomePage() {
           </CardContent>
         </Card>
 
+        <FollowUpBanner />
         <LastCheckCard />
         <WeatherCard />
         <BandCard />
+
+        <Link
+          href="/doctor"
+          className="flex min-h-14 items-center gap-3 rounded-xl bg-card px-4 text-sm ring-1 ring-foreground/10 active:scale-[0.98]"
+        >
+          <Stethoscope className="size-5 shrink-0 text-primary" aria-hidden />
+          <span className="flex-1 font-medium">Doctor review & medicine refill</span>
+          <Badge variant="secondary">Demo</Badge>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
 
         <SystemStatus />
       </div>

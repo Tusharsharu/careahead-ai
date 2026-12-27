@@ -1,14 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, Phone, RotateCcw, Send, Siren } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CalendarClock, CheckCircle2, Loader2, Phone, RotateCcw, Send, Siren, Stethoscope } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { FormError } from "@/components/form-field";
 import { ScreenHeader } from "@/components/screen-header";
+import { VoiceButton } from "@/components/voice-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ApiError, runCheck, type Answer, type CheckResponse, type CheckResult, type Level } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  formatTime,
+  runCheck,
+  type Answer,
+  type CheckResponse,
+  type CheckResult,
+  type Level,
+  type Review,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Stage = "write" | "questions" | "result";
@@ -81,6 +93,7 @@ export default function ChatPage() {
                 placeholder="For example: mild cough since two days, or: kal se sir dard hai"
                 className="w-full resize-none rounded-xl border bg-background p-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               />
+              <VoiceButton onText={(text) => setMessage((m) => (m.trim() ? `${m.trim()} ${text}` : text).slice(0, 2000))} />
               <Button
                 className="h-12 w-full rounded-xl text-base"
                 disabled={loading || message.trim() === ""}
@@ -240,11 +253,56 @@ function ResultView({ result }: { result: CheckResult }) {
           {result.symptoms.length > 0 && (
             <p className="text-sm text-muted-foreground">Noted: {result.symptoms.join(", ")}</p>
           )}
+          {result.level === "yellow" && <YellowNextSteps result={result} />}
           <p className="text-xs text-muted-foreground">
             This is not a diagnosis. The level is set by fixed safety rules, not by the AI.
           </p>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/** Yellow only: when we will ask again, and a demo doctor review. Never shown for red. */
+function YellowNextSteps({ result }: { result: CheckResult }) {
+  const [review, setReview] = useState<Review | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function askDoctor() {
+    setBusy(true);
+    setError(null);
+    try {
+      setReview(await api<Review>("/doctor/reviews", { method: "POST", body: { check_in_id: result.check_in_id } }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send the request.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-3 border-t border-amber-200 pt-3">
+      {result.follow_up_due_at && (
+        <p className="flex items-start gap-2 text-sm">
+          <CalendarClock className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+          We will ask how you feel on {formatTime(result.follow_up_due_at)}. You will find it in Check-ins.
+        </p>
+      )}
+      {review ? (
+        <Link
+          href="/doctor"
+          className="flex min-h-11 items-center justify-center gap-2 rounded-xl border bg-background text-sm font-medium"
+        >
+          <Stethoscope className="size-4" aria-hidden />
+          Review requested (Demo): see status
+        </Link>
+      ) : (
+        <Button variant="outline" onClick={askDoctor} disabled={busy} className="h-11 w-full rounded-xl bg-background">
+          <Stethoscope className="size-4" />
+          {busy ? "Sending…" : "Ask a doctor to review (Demo)"}
+        </Button>
+      )}
+      <FormError message={error} />
     </div>
   );
 }

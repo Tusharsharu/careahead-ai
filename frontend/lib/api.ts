@@ -89,6 +89,7 @@ export type CheckResult = {
   symptoms: string[];
   ai_used: boolean; // true only when the real Claude reply was used
   reply_source: "claude" | "demo" | null; // "demo" means the rule-based demo AI
+  follow_up_due_at: string | null; // set for yellow: we ask again later
 };
 
 export type CheckResponse = {
@@ -107,6 +108,86 @@ export function runCheck(message: string, answers?: Record<string, Answer>) {
 }
 
 export type LastCheck = { level: Level; created_at: string } | null;
+
+// ---- Check-in history and follow-ups ----
+
+export type FollowUp = {
+  id: number;
+  check_in_id: number;
+  due_at: string;
+  due: boolean;
+  answer: string | null;
+};
+
+export type CheckInItem = {
+  id: number;
+  level: Level;
+  symptoms: string[];
+  created_at: string;
+  follow_up: FollowUp | null;
+  review_status: ReviewStatus | null;
+};
+
+export type FollowUpAnswer = "better" | "same" | "worse";
+
+export type FollowUpOutcome = {
+  message: string;
+  next: "done" | "doctor" | "new_check";
+  check_in_id: number;
+};
+
+// ---- Doctor review and medicine refill (always demo) ----
+
+export type ReviewStatus = "pending" | "approved" | "declined";
+
+export type Review = {
+  id: number;
+  check_in_id: number;
+  status: ReviewStatus;
+  note: string | null;
+  summary: {
+    level: Level;
+    symptoms: string[];
+    checked_at: string;
+    age: number | null;
+    conditions: string[];
+    allergies: string[];
+    medicines: string[];
+  };
+  created_at: string;
+  decided_at: string | null;
+  order_placed: boolean;
+  demo: true;
+};
+
+export type MedicineItem = { name: string; dose: string | null };
+
+export type MedicineOrder = {
+  id: number;
+  items: MedicineItem[];
+  created_at: string;
+  status: "placed" | "packed" | "out_for_delivery" | "delivered";
+  demo: true;
+};
+
+export type Medicine = {
+  allowed: boolean;
+  reason: "no_approval" | "no_medicines" | null;
+  review_id: number | null;
+  medicines: MedicineItem[];
+  orders: MedicineOrder[];
+  demo: true;
+};
+
+/** The backend stores UTC without a time zone; add "Z" so the phone shows local time. */
+export function formatTime(utc: string) {
+  return new Date(`${utc}Z`).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 // ---- Weather and air quality ----
 
