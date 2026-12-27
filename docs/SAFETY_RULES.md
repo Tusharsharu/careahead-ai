@@ -6,7 +6,7 @@
 
 CareAhead is not an emergency service and does not diagnose or prescribe.
 
-The code is in `backend/app/safety/`. Tests are in `backend/tests/` (`test_safety.py`, `test_environment.py`, `test_band.py`).
+The code is in `backend/app/safety/`. Tests are in `backend/tests/` (`test_safety.py`, `test_environment.py`, `test_band.py`, `test_follow_ups.py`, `test_doctor_medicine.py`).
 
 ## Message flow
 
@@ -148,6 +148,48 @@ The text is made from fixed templates; no AI writes it.
 | Priya | 3 nights of short sleep, resting heart rate above her usual | Check-in, then green when she feels fine |
 | Rahul | 3 days of much lower steps (and the demo AQI above) | Check-in; a mild cough is yellow |
 | Sunita | Normal | No insight; chest pain is still red |
+
+## Follow-ups (`follow_up.py`)
+
+- Only a **yellow** check gets a follow-up, **24 hours** later. Green needs
+  none. Red shows the emergency response instead.
+- A newer yellow check replaces an older follow-up that was not answered.
+- There are no push notifications: the follow-up shows on Home and in Check-ins.
+- Demo users can skip the 24-hour wait with "Show follow-up now (Demo)".
+
+| Answer | What happens |
+|---|---|
+| Better | Follow-up closed: "Check in again if anything changes or something new appears." |
+| Same | "It has not improved, so please talk to a doctor soon." with the 112 warning, and an offer of a demo doctor review |
+| Worse | A new full check starts, so every safety rule runs again, with the 112 warning |
+
+## Doctor review (Demo) (`routes/doctor.py`)
+
+There is no real doctor. "Dr. Demo (fictional)" is played by whoever runs
+the demo, in the "Doctor view (Demo)" screen.
+
+- Offered only for **yellow** check-ins. Red check-ins are refused with the
+  emergency response. Green check-ins are refused.
+- The doctor sees a summary: level, extracted symptoms, age, conditions,
+  allergies and current medicines. Never the user's own words, name or email.
+- Approve and decline give fixed notes. Both end with the 112 warning.
+
+## Medicine refill (Demo) (`routes/medicine.py`)
+
+- Opens only after the demo doctor **approves** a review. One order per approval.
+- The user can only refill medicines **already in their own profile**.
+  CareAhead never suggests, adds or changes a medicine or dose.
+- Nothing is ordered or delivered. The status timeline is fake and based on
+  time since ordering: placed, packed (2 min), out for delivery (5 min),
+  delivered (10 min).
+
+## Voice input
+
+Voice uses the browser's own speech recognition (English `en-IN` or Hindi
+`hi-IN`). The text goes into the message box. The user checks it and sends
+it, and all the usual rules run. The browser's speech service (for example
+Apple or Google) hears the audio; the app says so next to the mic button.
+Browsers only allow the microphone on HTTPS or localhost.
 
 ## Fixed warning-sign questions (`questions.py`)
 
