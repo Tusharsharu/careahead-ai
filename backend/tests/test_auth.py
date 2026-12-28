@@ -95,3 +95,42 @@ def test_demo_users_cannot_sign_in_with_a_password(client):
     client.post("/auth/logout")
     response = client.post("/auth/login", json={"email": "aman@demo.invalid", "password": "anything1"})
     assert response.status_code == 401
+
+
+def _wrong(client, email="test.user@example.com"):
+    return client.post("/auth/login", json={"email": email, "password": "wrong-password"})
+
+
+def test_five_wrong_passwords_block_sign_in(client):
+    sign_up(client)
+    for _ in range(5):
+        assert _wrong(client).status_code == 401
+    blocked = client.post("/auth/login", json={"email": "test.user@example.com", "password": "correct-horse-1"})
+    assert blocked.status_code == 429
+    assert "15 minutes" in blocked.json()["detail"]
+    # Other emails are not affected, and email case does not matter.
+    assert _wrong(client, "Someone.Else@example.com").status_code == 401
+    assert _wrong(client, "TEST.USER@example.com").status_code == 429
+
+
+def test_block_ends_after_the_window(client, monkeypatch):
+    from app import login_limit
+
+    sign_up(client)
+    clock = [1000.0]
+    monkeypatch.setattr(login_limit, "_now", lambda: clock[0])
+    for _ in range(5):
+        _wrong(client)
+    assert _wrong(client).status_code == 429
+    clock[0] += login_limit.WINDOW + 1
+    ok = client.post("/auth/login", json={"email": "test.user@example.com", "password": "correct-horse-1"})
+    assert ok.status_code == 200
+
+
+def test_correct_password_clears_the_count(client):
+    sign_up(client)
+    for _ in range(4):
+        _wrong(client)
+    assert client.post("/auth/login", json={"email": "test.user@example.com", "password": "correct-horse-1"}).status_code == 200
+    for _ in range(4):
+        assert _wrong(client).status_code == 401

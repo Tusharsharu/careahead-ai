@@ -22,6 +22,14 @@ def no_network(monkeypatch):
     environment._cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def fresh_login_limit():
+    """Wrong-password counts from one test must not block the next."""
+    from app import login_limit
+
+    login_limit.reset_all()
+
+
 @pytest.fixture
 def client():
     engine = create_engine(

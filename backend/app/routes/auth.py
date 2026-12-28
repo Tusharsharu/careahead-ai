@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import login_limit
 from app.auth import COOKIE_NAME, current_user, end_session, hash_password, start_session, verify_password
 from app.consent import consent_status
 from app.db import get_db
@@ -85,10 +86,17 @@ def sign_up(body: SignUpIn, response: Response, db: Session = Depends(get_db)) -
 
 @router.post("/login", response_model=MeOut)
 def sign_in(body: SignInIn, response: Response, db: Session = Depends(get_db)) -> MeOut:
+    if login_limit.is_blocked(body.email):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many wrong passwords. Please wait 15 minutes and try again.",
+        )
     user = db.scalar(select(User).where(User.email == body.email))
     # Same message whether the email or the password is wrong.
     if not user or not user.password_hash or not verify_password(body.password, user.password_hash):
+        login_limit.record_failure(body.email)
         raise HTTPException(status_code=401, detail="Email or password is incorrect")
+    login_limit.clear(body.email)
     start_session(db, user, response)
     return me_out(db, user)
 
