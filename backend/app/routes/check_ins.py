@@ -11,7 +11,10 @@ from sqlalchemy.orm import Session
 from app.consent import user_with_consent
 from app.db import get_db, utcnow
 from app.models import CheckIn, FollowUp, User
+from app.routes.chat import NEXT_STEPS
 from app.safety.follow_up import OUTCOMES
+from app.safety.questions import WARNING_QUESTIONS
+from app.safety.reason_text import emergency_text, explain
 
 router = APIRouter(tags=["check-ins"])
 
@@ -33,6 +36,20 @@ class CheckInOut(BaseModel):
     created_at: datetime
     follow_up: FollowUpOut | None
     review_status: str | None  # demo doctor review, if one was asked for
+
+
+class QuestionAnswer(BaseModel):
+    question: str
+    answer: Literal["yes", "no", "not_sure"] | None  # None: not asked (a red flag stopped the check)
+
+
+class CheckInDetail(CheckInOut):
+    message: str  # the user's own words, shown only to that user
+    answers: list[QuestionAnswer]
+    reply: str | None  # never shown for red
+    reply_source: Literal["claude", "demo"] | None
+    next_step: str
+    why: list[str]  # plain-English reasons for the level
 
 
 class AnswerIn(BaseModel):
@@ -72,6 +89,28 @@ def history(user: User = Depends(user_with_consent), db: Session = Depends(get_d
         )
         for c in check_ins
     ]
+
+
+@router.get("/check-ins/{check_in_id}", response_model=CheckInDetail)
+def check_in_detail(
+    check_in_id: int, user: User = Depends(user_with_consent), db: Session = Depends(get_db)
+) -> CheckInDetail:
+    c = own_check_in(db, user, check_in_id)
+    follow_up = next((f for f in user.follow_ups if f.check_in_id == c.id), None)
+    review = next((r for r in user.doctor_reviews if r.check_in_id == c.id), None)
+    answers = c.answers or {}
+    red = c.level == "red"
+    return CheckInDetail(
+        id=c.id, level=c.level, symptoms=c.symptoms or [], created_at=c.created_at,
+        follow_up=follow_up_out(follow_up) if follow_up else None,
+        review_status=review.status if review else None,
+        message=c.message,
+        answers=[QuestionAnswer(question=q.text, answer=answers.get(q.id)) for q in WARNING_QUESTIONS],
+        reply=None if red else c.reply,
+        reply_source=None if red or not c.reply else ("claude" if c.ai_used else "demo"),
+        next_step=emergency_text(c.reasons or []) if red else NEXT_STEPS[c.level],
+        why=explain(c.level, c.reasons or []),
+    )
 
 
 @router.get("/follow-ups", response_model=list[FollowUpOut])
