@@ -5,6 +5,7 @@ anything about the user. Results are kept for 30 minutes per city, so the
 app stays fast and we do not call Open-Meteo too often.
 """
 
+import logging
 import time
 from dataclasses import dataclass
 
@@ -14,6 +15,8 @@ WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 TIMEOUT_SECONDS = 5
 CACHE_SECONDS = 30 * 60
+
+log = logging.getLogger("uvicorn.error")
 
 # key -> (name, latitude, longitude). A fixed list keeps location simple and private.
 CITIES = {
@@ -87,7 +90,10 @@ def fetch_conditions(city: str) -> Conditions | None:
             us_aqi=int(air["us_aqi"]),
             pm2_5=round(float(air["pm2_5"]), 1),
         )
-    except Exception:
+    except Exception as error:
+        # Log only the kind of failure, never the city or anything about the user.
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        log.warning("Open-Meteo request failed: %s %s", type(error).__name__, status or "")
         return None  # network error, bad reply or missing value: show "not available"
 
     _cache[city] = (time.monotonic(), result)
