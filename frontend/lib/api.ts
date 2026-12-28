@@ -121,6 +121,15 @@ export type CheckInItem = {
   review_status: ReviewStatus | null;
 };
 
+export type CheckInDetail = CheckInItem & {
+  message: string;
+  answers: { question: string; answer: Answer | null }[];
+  reply: string | null;
+  reply_source: "claude" | "demo" | null;
+  next_step: string;
+  why: string[];
+};
+
 export type FollowUpAnswer = "better" | "same" | "worse";
 
 export type FollowUpOutcome = {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, MessageCircle, Stethoscope } from "lucide-react";
+import { CalendarClock, ChevronRight, MessageCircle, Stethoscope } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { FormError } from "@/components/form-field";
 import { ScreenHeader } from "@/components/screen-header";
@@ -16,15 +16,9 @@ import {
   type FollowUp,
   type FollowUpAnswer,
   type FollowUpOutcome,
-  type Level,
 } from "@/lib/api";
+import { LEVEL_STYLE } from "@/lib/levels";
 import { cn } from "@/lib/utils";
-
-const LEVEL = {
-  green: { label: "Green", dot: "bg-emerald-500" },
-  yellow: { label: "Yellow", dot: "bg-amber-500" },
-  red: { label: "Red", dot: "bg-red-500" },
-} satisfies Record<Level, { label: string; dot: string }>;
 
 const ANSWERS: { value: FollowUpAnswer; label: string }[] = [
   { value: "better", label: "Better" },
@@ -87,14 +81,17 @@ export default function CheckInsPage() {
 
         {history && history.length > 0 && (
           <section className="space-y-2">
-            <h2 className="text-sm font-medium text-muted-foreground">Past checks</h2>
+            <h2 className="text-sm font-medium text-muted-foreground">Past checks · tap one to see details</h2>
             {history.map((c) => (
-              <Card key={c.id} size="sm">
-                <CardContent className="flex items-start gap-3">
-                  <span className={cn("mt-1.5 size-3 shrink-0 rounded-full", LEVEL[c.level].dot)} aria-hidden />
+              <Link
+                key={c.id}
+                href={`/check-ins/view?id=${c.id}`}
+                className="flex items-start gap-3 rounded-xl bg-card px-3 py-3 ring-1 ring-foreground/10 transition-transform active:scale-[0.98]"
+              >
+                  <span className={cn("mt-1.5 size-3 shrink-0 rounded-full", LEVEL_STYLE[c.level].dot)} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">
-                      {LEVEL[c.level].label} · {formatTime(c.created_at)}
+                      {LEVEL_STYLE[c.level].label} · {formatTime(c.created_at)}
                     </p>
                     <p className="truncate text-sm text-muted-foreground">
                       {c.symptoms.length > 0 ? c.symptoms.join(", ") : "No symptoms noted"}
@@ -109,8 +106,8 @@ export default function CheckInsPage() {
                       </p>
                     )}
                   </div>
-                </CardContent>
-              </Card>
+                  <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </Link>
             ))}
           </section>
         )}

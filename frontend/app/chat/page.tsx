@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, CheckCircle2, Loader2, Phone, RotateCcw, Send, Siren, Stethoscope } from "lucide-react";
+import { CalendarClock, Loader2, Phone, RotateCcw, Send, Stethoscope } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { FormError } from "@/components/form-field";
 import { ScreenHeader } from "@/components/screen-header";
@@ -18,9 +18,9 @@ import {
   type Answer,
   type CheckResponse,
   type CheckResult,
-  type Level,
   type Review,
 } from "@/lib/api";
+import { LEVEL_STYLE } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 
 type Stage = "write" | "questions" | "result";
@@ -177,27 +177,6 @@ function UserBubble({ text }: { text: string }) {
     </div>
   );
 }
-
-const LEVEL_STYLE: Record<Level, { title: string; icon: typeof Siren; card: string; iconColor: string }> = {
-  green: {
-    title: "Low concern",
-    icon: CheckCircle2,
-    card: "bg-emerald-50 ring-emerald-200",
-    iconColor: "text-emerald-600",
-  },
-  yellow: {
-    title: "Talk to a doctor soon",
-    icon: AlertTriangle,
-    card: "bg-amber-50 ring-amber-200",
-    iconColor: "text-amber-600",
-  },
-  red: {
-    title: "This could be an emergency",
-    icon: Siren,
-    card: "bg-red-50 ring-red-300",
-    iconColor: "text-red-600",
-  },
-};
 
 function ResultView({ result }: { result: CheckResult }) {
   const style = LEVEL_STYLE[result.level];
