@@ -55,13 +55,6 @@ export async function api<T = void>(
 
 // ---- Types that match the backend ----
 
-export type DatabaseStatus = "connected" | "not_connected" | "not_configured";
-
-export type Health = {
-  api: "ok";
-  database: DatabaseStatus;
-};
-
 export type Me = {
   id: number;
   name: string;
@@ -225,7 +218,3 @@ export type Band = {
 };
 
 export type DemoUserKey = "aman" | "priya" | "rahul" | "sunita";
-
-export function getHealth() {
-  return api<Health>("/health");
-}

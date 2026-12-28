@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/components/auth-provider";
 import { ScreenHeader } from "@/components/screen-header";
-import { SystemStatus } from "@/components/system-status";
 import { BandCard } from "@/components/band-card";
 import { FollowUpBanner } from "@/components/follow-up-banner";
 import { LastCheckCard } from "@/components/last-check-card";
@@ -70,8 +69,6 @@ export default function HomePage() {
           <Badge variant="secondary">Demo</Badge>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </Link>
-
-        <SystemStatus />
       </div>
     </>
   );
