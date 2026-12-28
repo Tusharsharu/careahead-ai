@@ -29,6 +29,11 @@ function capitalise(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// The free backend server sleeps when nobody uses it and takes up to about a
+// minute to wake up, so we wait long enough for that instead of failing early.
+const DEFAULT_TIMEOUT_MS = 60_000;
+export const WAKE_UP_TIMEOUT_MS = 90_000;
+
 export async function api<T = void>(
   path: string,
   options: { method?: string; body?: unknown; timeoutMs?: number } = {}
@@ -40,7 +45,7 @@ export async function api<T = void>(
       headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       cache: "no-store",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
+      signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
     });
   } catch {
     throw new ApiError(0, "Could not reach the server. Check your connection and try again.");

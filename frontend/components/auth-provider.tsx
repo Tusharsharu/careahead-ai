@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api, ApiError, type Me } from "@/lib/api";
+import { api, ApiError, WAKE_UP_TIMEOUT_MS, type Me } from "@/lib/api";
 import { AppLogo } from "@/components/app-logo";
 import { Button } from "@/components/ui/button";
 
@@ -43,7 +43,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const me = await api<Me>("/auth/me");
+      // The first call may have to wake the server up, so it waits longer.
+      const me = await api<Me>("/auth/me", { timeoutMs: WAKE_UP_TIMEOUT_MS });
       setState({ kind: "ready", me });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -96,10 +97,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         blocked && (
           <FullScreen>
             <span className="sr-only">Loading</span>
+            {state.kind === "loading" && <WakingUpNote />}
           </FullScreen>
         )
       )}
     </AuthContext.Provider>
+  );
+}
+
+/** Shown only if opening takes a while, which happens when the server was asleep. */
+function WakingUpNote() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!slow) return null;
+  return (
+    <div className="max-w-xs space-y-1" role="status">
+      <p className="font-medium">Starting CareAhead…</p>
+      <p className="text-sm text-muted-foreground">
+        The server was resting and is waking up. This can take up to a minute the first time.
+      </p>
+    </div>
   );
 }
 
