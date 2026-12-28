@@ -22,7 +22,7 @@ All demo users and health data are fictional. No real doctors, prescriptions or 
 - `frontend/`: Next.js, TypeScript, Tailwind CSS. The browser calls `/api/...`, and the Next.js server forwards it to the backend.
 - `backend/`: Python, FastAPI, SQLAlchemy, pytest.
 - Database: PostgreSQL on Neon.
-- Weather and air quality: Open-Meteo, called from the backend.
+- Weather and air quality: OpenWeatherMap (free plan), called from the backend. The US AQI is worked out from PM2.5 with the US EPA formula.
 - AI replies: the Claude API, called from the backend. Without an API key, the app uses fixed demo replies.
 
 ## Run it locally
@@ -33,7 +33,7 @@ Backend (Python 3.12):
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # then fill in DATABASE_URL
+cp .env.example .env   # then fill in DATABASE_URL and OPENWEATHER_API_KEY
 uvicorn app.main:app --reload
 ```
 
@@ -51,7 +51,7 @@ Tests: `cd backend && python -m pytest`.
 
 ## Deployment
 
-- Backend on Render, from [render.yaml](render.yaml). Set `DATABASE_URL` in the Render dashboard. `ANTHROPIC_API_KEY` is optional.
+- Backend on Render, from [render.yaml](render.yaml). Set `DATABASE_URL` and `OPENWEATHER_API_KEY` in the Render dashboard. `ANTHROPIC_API_KEY` is optional.
 - Frontend on Vercel, with Root Directory `frontend`. Set `BACKEND_URL` to the Render URL.
 
 Secrets live only in environment settings and `.env` files, never in the code.

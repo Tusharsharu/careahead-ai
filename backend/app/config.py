@@ -20,3 +20,7 @@ def get_database_url() -> str | None:
 
 def get_anthropic_api_key() -> str | None:
     return _setting("ANTHROPIC_API_KEY")
+
+
+def get_openweather_api_key() -> str | None:
+    return _setting("OPENWEATHER_API_KEY")

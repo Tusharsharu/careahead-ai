@@ -1,5 +1,6 @@
 # Render blueprint for the FastAPI backend.
-# Secrets are not stored here: DATABASE_URL and ANTHROPIC_API_KEY are typed
+# Secrets are not stored here: DATABASE_URL, OPENWEATHER_API_KEY and
+# ANTHROPIC_API_KEY are typed
 # into the Render dashboard. With no ANTHROPIC_API_KEY the app uses demo AI.
 services:
   - type: web
@@ -14,6 +15,8 @@ services:
       - key: COOKIE_SECURE
         value: "true"
       - key: DATABASE_URL
+        sync: false
+      - key: OPENWEATHER_API_KEY
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false

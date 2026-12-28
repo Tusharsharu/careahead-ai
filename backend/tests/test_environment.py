@@ -1,6 +1,6 @@
-"""Weather and air quality: AQI rules, Open-Meteo handling, the route and the chat rule.
+"""Weather and air quality: AQI rules, OpenWeatherMap handling, the route and the chat rule.
 
-Open-Meteo is never called: conftest.py replaces it, and these tests use fakes.
+OpenWeatherMap is never called: conftest.py replaces it, and these tests use fakes.
 """
 
 import httpx
@@ -14,6 +14,7 @@ from app.safety.air import (
     aqi_category,
     has_breathing_condition,
     is_poor,
+    pm25_to_us_aqi,
     poor_air_with_breathing_symptom,
 )
 from app.safety.assess import RED, YELLOW, assess
@@ -29,7 +30,7 @@ def conditions(aqi=40):
 
 @pytest.fixture
 def weather(monkeypatch):
-    """Set the fake Open-Meteo result: weather(aqi=...) or weather(None) for a failure."""
+    """Set the fake weather result: weather(aqi=...) or weather(None) for a failure."""
     def install(aqi=40):
         result = None if aqi is None else conditions(aqi)
         monkeypatch.setattr(environment, "fetch_conditions", lambda city: result)
@@ -90,7 +91,29 @@ def test_alert_only_for_poor_air_and_breathing_condition():
     assert "Delhi" in alert and "172" in alert and "112" in alert
 
 
-# ---- Open-Meteo handling ----
+# ---- PM2.5 to US AQI (US EPA 2024 breakpoints) ----
+
+@pytest.mark.parametrize("pm2_5, aqi", [
+    (0.0, 0),
+    (9.0, 50),
+    (9.09, 50),     # truncated to 9.0, not rounded up to 9.1
+    (9.1, 51),
+    (35.4, 100),
+    (35.5, 101),    # "Poor" starts here
+    (55.4, 150),
+    (55.5, 151),
+    (101.5, 183),
+    (125.4, 200),
+    (125.5, 201),
+    (225.4, 300),
+    (225.5, 301),   # Hazardous: we report 301
+    (600.0, 301),
+])
+def test_pm25_to_us_aqi(pm2_5, aqi):
+    assert pm25_to_us_aqi(pm2_5) == aqi
+
+
+# ---- OpenWeatherMap handling ----
 
 class FakeResponse:
     def __init__(self, data):
@@ -103,39 +126,44 @@ class FakeResponse:
         return self.data
 
 
-def fake_open_meteo(url, params, timeout):
-    if "air-quality" in url:
-        return FakeResponse({"current": {"us_aqi": 187, "pm2_5": 101.5}})
-    return FakeResponse({"current": {"temperature_2m": 19.3, "relative_humidity_2m": 86,
-                                     "weather_code": 3}})
+def fake_openweather(url, params, timeout):
+    if "air_pollution" in url:
+        return FakeResponse({"list": [{"main": {"aqi": 5}, "components": {"pm2_5": 101.54}}]})
+    return FakeResponse({"main": {"temp": 19.34, "humidity": 86}, "weather": [{"id": 803}]})
 
 
-def test_fetch_reads_open_meteo(monkeypatch):
-    monkeypatch.setattr(environment.httpx, "get", fake_open_meteo)
+@pytest.fixture
+def api_key(monkeypatch):
+    monkeypatch.setattr(environment, "get_openweather_api_key", lambda: "test-key")
+
+
+def test_fetch_reads_openweather(monkeypatch, api_key):
+    monkeypatch.setattr(environment.httpx, "get", fake_openweather)
     result = real_fetch_conditions("delhi")
     assert result == Conditions(temperature_c=19.3, humidity=86, weather="Cloudy",
-                                us_aqi=187, pm2_5=101.5)
+                                us_aqi=183, pm2_5=101.5)
 
 
-def test_fetch_sends_only_city_coordinates(monkeypatch):
+def test_fetch_sends_only_city_coordinates(monkeypatch, api_key):
     sent = []
 
     def spy(url, params, timeout):
         sent.append(params)
-        return fake_open_meteo(url, params, timeout)
+        return fake_openweather(url, params, timeout)
 
     monkeypatch.setattr(environment.httpx, "get", spy)
     real_fetch_conditions("mumbai")
+    assert len(sent) == 2
     for params in sent:
-        assert set(params) == {"latitude", "longitude", "current", "timezone"}
+        assert set(params) <= {"lat", "lon", "appid", "units"}
 
 
-def test_fetch_is_cached(monkeypatch):
+def test_fetch_is_cached(monkeypatch, api_key):
     calls = []
 
     def counting(url, params, timeout):
         calls.append(url)
-        return fake_open_meteo(url, params, timeout)
+        return fake_openweather(url, params, timeout)
 
     monkeypatch.setattr(environment.httpx, "get", counting)
     real_fetch_conditions("pune")
@@ -143,7 +171,21 @@ def test_fetch_is_cached(monkeypatch):
     assert len(calls) == 2  # weather + air, once
 
 
-def test_fetch_failure_gives_none(monkeypatch):
+def test_fetch_without_api_key_gives_none(monkeypatch):
+    monkeypatch.setattr(environment, "get_openweather_api_key", lambda: None)
+    monkeypatch.setattr(environment.httpx, "get", fake_openweather)
+    assert real_fetch_conditions("delhi") is None
+
+
+@pytest.mark.parametrize("code, words", [
+    (800, "Clear sky"), (802, "Partly cloudy"), (804, "Cloudy"), (721, "Haze"),
+    (741, "Fog"), (501, "Rain"), (302, "Drizzle"), (211, "Thunderstorm"), (999, "Unknown"),
+])
+def test_weather_words(code, words):
+    assert environment.weather_words(code) == words
+
+
+def test_fetch_failure_gives_none(monkeypatch, api_key):
     def broken(url, params, timeout):
         raise httpx.ConnectError("offline")
 

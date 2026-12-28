@@ -80,13 +80,41 @@ Its suggested level, which, like the AI's, can only raise the final level:
 
 ## Air quality (`air.py`)
 
-Weather and air quality come from Open-Meteo (free, no API key), called only
-from the backend. We send only the coordinates of the city the user picked
+Weather and air quality come from OpenWeatherMap (free plan, with our own
+API key), called only from the backend. (We first used Open-Meteo, but its
+free API limits each server address, and our cloud server shares its address
+with other apps, so it was refused.) We send only the coordinates of the city the user picked
 from a fixed list, never anything about the user. Location is used only
 with location consent; turning it off also deletes the saved city.
 
-**AQI categories.** Open-Meteo gives the US AQI, so we use the US EPA AQI
-categories:
+**From PM2.5 to US AQI.** OpenWeatherMap gives the PM2.5 concentration
+(µg/m³). We turn it into a US AQI with the US EPA method: truncate to one
+decimal, find the band, then
+`AQI = (AQI_hi − AQI_lo) / (C_hi − C_lo) × (C − C_lo) + AQI_lo`, rounded to
+the nearest whole number. Breakpoints are the US EPA PM2.5 breakpoints as
+updated in February 2024 (EPA fact sheet "Final Updates to the Air Quality
+Index for Particulate Matter"; formula and truncation from the EPA "Technical
+Assistance Document for the Reporting of Daily Air Quality"):
+
+| PM2.5 (µg/m³) | US AQI |
+|---|---|
+| 0.0–9.0 | 0–50 |
+| 9.1–35.4 | 51–100 |
+| 35.5–55.4 | 101–150 |
+| 55.5–125.4 | 151–200 |
+| 125.5–225.4 | 201–300 |
+| 225.5 and up | Hazardous; we report 301 |
+
+Known limits, all to be checked in a clinical review:
+
+- The EPA AQI for PM2.5 is meant for a 24-hour average. We use the current
+  reading, so our number can differ from official daily AQI reports.
+- We use PM2.5 only. The full AQI takes the highest of several pollutants
+  (such as ozone), so ours can be lower than the official one.
+- Above 225.4 µg/m³ we did not verify the top breakpoint, so we report 301,
+  the start of "Hazardous", instead of a higher number.
+
+**AQI categories.** We use the US EPA AQI categories:
 
 | US AQI | Category |
 |---|---|
@@ -105,8 +133,8 @@ such as asthma as a sensitive group.
 COPD: `asthma`, `copd`, `दमा`, `अस्थमा`) + a cough-type symptom in the
 message or the extracted symptoms (`cough`, `wheez`, `khansi`, `khasi`,
 `खांसी`, `खाँसी`) gives at least yellow (reason `poor_air_breathing`).
-It can never lower a level. If the weather service fails, the rule is
-simply not applied; the other rules still decide.
+It can never lower a level. If the weather service fails or no API key is
+set, the rule is simply not applied; the other rules still decide.
 
 **Home screen alert.** Shown for poor air + a breathing condition:
 

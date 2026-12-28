@@ -123,7 +123,7 @@ export function WeatherCard() {
           </div>
         )}
 
-        {data?.city && <p className="text-xs text-muted-foreground">Source: Open-Meteo. AQI uses the US EPA scale.</p>}
+        {data?.city && <p className="text-xs text-muted-foreground">Source: OpenWeatherMap. AQI is worked out from PM2.5 on the US EPA scale.</p>}
       </CardContent>
     </Card>
   );
