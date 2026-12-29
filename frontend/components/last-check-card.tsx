@@ -1,15 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { api, formatTime, type LastCheck, type Level } from "@/lib/api";
+import { ClipboardCheck } from "lucide-react";
+import { RowLink } from "@/components/ui-kit";
+import { api, formatTime, type LastCheck } from "@/lib/api";
+import { LEVEL_STYLE } from "@/lib/levels";
 import { cn } from "@/lib/utils";
-
-const LEVEL_TEXT: Record<Level, { label: string; dot: string }> = {
-  green: { label: "Green: low concern", dot: "bg-emerald-500" },
-  yellow: { label: "Yellow: talk to a doctor soon", dot: "bg-amber-500" },
-  red: { label: "Red: urgent", dot: "bg-red-500" },
-};
 
 /** The level of the latest check-in. Shows nothing until there is one. */
 export function LastCheckCard() {
@@ -20,18 +16,19 @@ export function LastCheckCard() {
   }, []);
 
   if (!last) return null;
-  const level = LEVEL_TEXT[last.level];
-  const when = formatTime(last.created_at);
+  const level = LEVEL_STYLE[last.level];
 
   return (
-    <Card size="sm">
-      <CardContent className="flex items-center gap-3">
-        <span className={cn("size-3 shrink-0 rounded-full", level.dot)} aria-hidden />
-        <div>
-          <p className="text-sm font-medium">Last check-in: {level.label}</p>
-          <p className="text-xs text-muted-foreground">{when}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <RowLink
+      href="/check-ins"
+      icon={ClipboardCheck}
+      title={
+        <span className="flex items-center gap-2">
+          <span className={cn("size-2.5 shrink-0 rounded-full", level.dot)} aria-hidden />
+          {level.title}
+        </span>
+      }
+      detail={`Last check · ${formatTime(last.created_at)}`}
+    />
   );
 }

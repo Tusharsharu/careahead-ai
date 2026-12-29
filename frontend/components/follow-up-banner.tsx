@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { CalendarClock } from "lucide-react";
+import { RowLink } from "@/components/ui-kit";
 import { api, type FollowUp } from "@/lib/api";
 
 /** Home screen: shown only when a follow-up is due. */
@@ -18,15 +18,13 @@ export function FollowUpBanner() {
 
   if (due === 0) return null;
   return (
-    <Link
+    <RowLink
       href="/check-ins"
-      className="flex min-h-14 items-center gap-3 rounded-xl bg-amber-50 px-4 text-sm ring-1 ring-amber-200 active:scale-[0.98]"
-    >
-      <CalendarClock className="size-5 shrink-0 text-amber-600" aria-hidden />
-      <span>
-        <span className="block font-medium">How are you feeling now?</span>
-        <span className="text-muted-foreground">You have a follow-up to answer.</span>
-      </span>
-    </Link>
+      icon={CalendarClock}
+      iconClassName="bg-amber-100 text-amber-700"
+      title="How are you feeling now?"
+      detail="You have a follow-up to answer"
+      className="bg-amber-50 ring-amber-200"
+    />
   );
 }
