@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, House, MessageCircle, UserRound } from "lucide-react";
+import { CalendarCheck, House, MessageCircleHeart, UserRound } from "lucide-react";
 import { CONSENT_PATH, PUBLIC_PATHS } from "@/components/auth-provider";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/", label: "Home", icon: House },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
+  { href: "/chat", label: "Ask", icon: MessageCircleHeart },
   { href: "/check-ins", label: "Check-ins", icon: CalendarCheck },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
