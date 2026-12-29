@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, HeartPulse, Pencil, Pill, Plus, ShieldAlert, UserRound, X } from "lucide-react";
+import { Check, HeartPulse, LogOut, MapPin, Pill, Plus, ShieldAlert, Trash2, UserRound, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { FormError } from "@/components/form-field";
 import { ScreenHeader } from "@/components/screen-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DemoTag, IconBubble, Section as Group, Tile } from "@/components/ui-kit";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError, type City, type Environment, type Profile } from "@/lib/api";
@@ -19,9 +18,14 @@ type ListSection = Exclude<Section, "age">;
 
 // A simple counter (crypto.randomUUID needs HTTPS, and the phone may use plain HTTP on Wi-Fi).
 let nextKey = 0;
-const newRow = (name = "", extra = ""): Row => ({ key: `row-${nextKey++}`, name, extra });
+const newRow = (name = "", extra = ""): Row => ({
+  key: `row-${nextKey++}`,
+  name,
+  extra,
+});
 
 const inputClass = "h-12 rounded-xl bg-card px-3.5 text-base";
+const pillButton = "h-11 rounded-full";
 
 function toRows(profile: Profile, section: ListSection): Row[] {
   if (section === "allergies") return profile.allergies.map((a) => newRow(a.name, a.reaction ?? ""));
@@ -32,18 +36,29 @@ function toRows(profile: Profile, section: ListSection): Row[] {
 function fromRows(section: ListSection, rows: Row[]): Partial<Profile> {
   const filled = rows.filter((r) => r.name.trim() !== "");
   if (section === "allergies")
-    return { allergies: filled.map((r) => ({ name: r.name.trim(), reaction: r.extra.trim() || null })) };
+    return {
+      allergies: filled.map((r) => ({
+        name: r.name.trim(),
+        reaction: r.extra.trim() || null,
+      })),
+    };
   if (section === "conditions") return { conditions: filled.map((r) => ({ name: r.name.trim() })) };
-  return { medications: filled.map((r) => ({ name: r.name.trim(), dose: r.extra.trim() || null })) };
+  return {
+    medications: filled.map((r) => ({
+      name: r.name.trim(),
+      dose: r.extra.trim() || null,
+    })),
+  };
 }
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+  return (
+    parts
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join("") || "?"
+  );
 }
 
 export default function ProfilePage() {
@@ -78,7 +93,12 @@ export default function ProfilePage() {
   async function saveSection(section: Section, change: Partial<Profile>) {
     if (!profile) return;
     try {
-      setProfile(await api<Profile>("/profile", { method: "PUT", body: { ...profile, ...change } }));
+      setProfile(
+        await api<Profile>("/profile", {
+          method: "PUT",
+          body: { ...profile, ...change },
+        }),
+      );
       setEditing(null);
       setJustSaved(section);
     } catch (e) {
@@ -102,35 +122,31 @@ export default function ProfilePage() {
     <>
       <ScreenHeader title="Profile" />
 
-      <div className="space-y-4 px-5 pt-2 pb-4">
+      <div className="space-y-6 px-5 pb-4">
         {me && <ProfileHeader name={me.name} email={me.email} isDemo={me.is_demo} profile={profile} />}
 
         {!profile && !loadError && <ProfileSkeleton />}
 
         {loadError && (
-          <Card size="sm">
-            <CardContent className="space-y-3 text-sm">
-              <FormError message={loadError} />
-              <Button variant="outline" onClick={load} className="h-11 w-full rounded-xl">
-                Try again
-              </Button>
-            </CardContent>
-          </Card>
+          <Tile className="space-y-3 text-sm">
+            <FormError message={loadError} />
+            <Button variant="outline" onClick={load} className={`${pillButton} w-full`}>
+              Try again
+            </Button>
+          </Tile>
         )}
 
         {profile && (
-          <>
-            <SectionTitle>My health details</SectionTitle>
-            <AgeCard
-              age={profile.age}
-              {...shared("age")}
-              onSave={(age) => saveSection("age", { age })}
-            />
+          <Group title="My health details">
+            <AgeCard age={profile.age} {...shared("age")} onSave={(age) => saveSection("age", { age })} />
             <ListCard
-              icon={<ShieldAlert className="size-4" />}
-              title="Allergies and medicine reactions"
+              icon={ShieldAlert}
+              title="Allergies & reactions"
               description="Anything you are allergic to, or a medicine that gave you a bad reaction."
-              items={profile.allergies.map((a) => ({ name: a.name, extra: a.reaction }))}
+              items={profile.allergies.map((a) => ({
+                name: a.name,
+                extra: a.reaction,
+              }))}
               startRows={() => toRows(profile, "allergies")}
               nameLabel="Allergy or medicine"
               extraLabel="What happened (optional)"
@@ -139,10 +155,13 @@ export default function ProfilePage() {
               onSave={(rows) => saveSection("allergies", fromRows("allergies", rows))}
             />
             <ListCard
-              icon={<HeartPulse className="size-4" />}
+              icon={HeartPulse}
               title="Health conditions"
               description="Long-term conditions you have been told about, for example asthma."
-              items={profile.conditions.map((c) => ({ name: c.name, extra: null }))}
+              items={profile.conditions.map((c) => ({
+                name: c.name,
+                extra: null,
+              }))}
               startRows={() => toRows(profile, "conditions")}
               nameLabel="Condition"
               addLabel="Add condition"
@@ -151,10 +170,13 @@ export default function ProfilePage() {
               onSave={(rows) => saveSection("conditions", fromRows("conditions", rows))}
             />
             <ListCard
-              icon={<Pill className="size-4" />}
-              title="Current medicines"
+              icon={Pill}
+              title="Medicines I take"
               description="Medicines you take now. CareAhead never suggests medicines; this list is for your doctor."
-              items={profile.medications.map((m) => ({ name: m.name, extra: m.dose }))}
+              items={profile.medications.map((m) => ({
+                name: m.name,
+                extra: m.dose,
+              }))}
               startRows={() => toRows(profile, "medications")}
               nameLabel="Medicine"
               extraLabel="Dose (optional)"
@@ -162,19 +184,16 @@ export default function ProfilePage() {
               {...shared("medications")}
               onSave={(rows) => saveSection("medications", fromRows("medications", rows))}
             />
-          </>
+          </Group>
         )}
 
-        <SectionTitle>Settings</SectionTitle>
-        <LocationCard />
-        <AccountCard />
+        <Group title="Settings">
+          <LocationCard />
+          <AccountCard />
+        </Group>
       </div>
     </>
   );
-}
-
-function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="px-1 pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{children}</h2>;
 }
 
 function ProfileHeader({
@@ -188,44 +207,47 @@ function ProfileHeader({
   isDemo: boolean;
   profile: Profile | null;
 }) {
-  const summary = profile
+  const stats = profile
     ? [
-        profile.age !== null ? `Age ${profile.age}` : null,
-        plural(profile.conditions.length, "condition"),
-        plural(profile.medications.length, "medicine"),
-        plural(profile.allergies.length, "allergy").replace("allergys", "allergies"),
+        { label: "Age", value: profile.age ?? "–" },
+        { label: "Conditions", value: profile.conditions.length },
+        { label: "Medicines", value: profile.medications.length },
+        { label: "Allergies", value: profile.allergies.length },
       ]
-        .filter(Boolean)
-        .join(" · ")
     : null;
 
   return (
-    <Card>
-      <CardContent className="space-y-3">
-        <div className="flex items-center gap-4">
-          <div
-            aria-hidden
-            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
-          >
-            {initials(name)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-semibold">{name}</p>
-            {isDemo ? (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Badge variant="secondary">Demo</Badge> Fictional demo user
-              </p>
-            ) : (
-              email && <p className="truncate text-sm text-muted-foreground">{email}</p>
-            )}
-          </div>
-        </div>
-        {summary && <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm">{summary}</p>}
-        {isDemo && (
-          <p className="text-xs text-muted-foreground">Anyone using the demo can see and change this profile.</p>
+    <Tile className="flex flex-col items-center gap-3 pt-6 text-center">
+      <div
+        aria-hidden
+        className="flex size-20 items-center justify-center rounded-full bg-gradient-to-br from-primary to-teal-700 text-2xl font-semibold text-primary-foreground shadow-md shadow-primary/25"
+      >
+        {initials(name)}
+      </div>
+      <div className="min-w-0">
+        <p className="truncate text-xl font-semibold">{name}</p>
+        {isDemo ? (
+          <p className="mt-1 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <DemoTag /> Fictional demo user
+          </p>
+        ) : (
+          email && <p className="truncate text-sm text-muted-foreground">{email}</p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+      {stats && (
+        <dl className="grid w-full grid-cols-4 divide-x divide-border rounded-xl bg-muted/60 py-3">
+          {stats.map((s) => (
+            <div key={s.label} className="px-1">
+              <dd className="text-lg leading-tight font-semibold">{s.value}</dd>
+              <dt className="text-[0.7rem] text-muted-foreground">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      )}
+      {isDemo && (
+        <p className="text-xs text-muted-foreground">Anyone using the demo can see and change this profile.</p>
+      )}
+    </Tile>
   );
 }
 
@@ -253,7 +275,7 @@ function EditableCard({
   onSave,
   children,
 }: EditProps & {
-  icon: ReactNode;
+  icon: typeof UserRound;
   title: string;
   description?: string;
   dirty: boolean;
@@ -263,54 +285,51 @@ function EditableCard({
   children: ReactNode;
 }) {
   return (
-    <Card className={editing ? "ring-2 ring-primary/40" : undefined}>
-      <CardHeader>
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            {icon}
-          </span>
-          <div className="min-w-0 flex-1 space-y-1">
-            <CardTitle>{title}</CardTitle>
-            {editing && description && <CardDescription>{description}</CardDescription>}
-          </div>
-          {saved && (
-            <span className="flex h-9 items-center gap-1 text-sm font-medium text-emerald-600" role="status">
-              <Check className="size-4" /> Saved
-            </span>
-          )}
-          {!editing && !saved && (
-            <Button
-              variant="ghost"
-              onClick={onEdit}
-              disabled={locked}
-              aria-label={`Edit ${title.toLowerCase()}`}
-              className="-mt-1 -mr-2 h-11 rounded-xl px-3 text-primary"
-            >
-              <Pencil className="size-4" />
-              Edit
-            </Button>
+    <Tile className={editing ? "space-y-4 ring-2 ring-primary/40" : undefined}>
+      <div className="flex items-start gap-3">
+        <IconBubble icon={icon} />
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h3 className="text-[0.95rem] leading-snug font-semibold">{title}</h3>
+          {editing ? (
+            description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          ) : (
+            <div className="mt-1">{children}</div>
           )}
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {children}
-        {editing && (
-          <>
-            <FormError message={error} />
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={onCancel} disabled={busy} className="h-11 flex-1 rounded-xl">
-                Cancel
-              </Button>
-              {dirty && (
-                <Button onClick={onSave} disabled={busy} className="h-11 flex-1 rounded-xl">
-                  {busy ? "Saving…" : "Save"}
-                </Button>
-              )}
-            </div>
-          </>
+        {saved && (
+          <span className="flex h-9 items-center gap-1 text-sm font-medium text-emerald-600" role="status">
+            <Check className="size-4" /> Saved
+          </span>
         )}
-      </CardContent>
-    </Card>
+        {!editing && !saved && (
+          <button
+            type="button"
+            onClick={onEdit}
+            disabled={locked}
+            aria-label={`Edit ${title.toLowerCase()}`}
+            className="-mt-1 -mr-1 flex h-10 items-center rounded-full px-3.5 text-sm font-semibold text-primary active:bg-accent disabled:opacity-40"
+          >
+            Edit
+          </button>
+        )}
+      </div>
+      {editing && (
+        <>
+          {children}
+          <FormError message={error} />
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onCancel} disabled={busy} className={`${pillButton} flex-1`}>
+              Cancel
+            </Button>
+            {dirty && (
+              <Button onClick={onSave} disabled={busy} className={`${pillButton} flex-1`}>
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </Tile>
   );
 }
 
@@ -335,15 +354,18 @@ function AgeCard({
   age,
   onSave,
   ...edit
-}: EditProps & { age: number | null; onSave: (age: number | null) => Promise<void> }) {
+}: EditProps & {
+  age: number | null;
+  onSave: (age: number | null) => Promise<void>;
+}) {
   const [draft, setDraft] = useState("");
   const saving = useSaving();
   const start = age === null ? "" : String(age);
 
   return (
     <EditableCard
-      icon={<UserRound className="size-4" />}
-      title="About you"
+      icon={UserRound}
+      title="Age"
       {...edit}
       onEdit={() => {
         setDraft(start);
@@ -371,7 +393,7 @@ function AgeCard({
           />
         </div>
       ) : (
-        <p className="text-base">{age === null ? <Empty>Age not added</Empty> : `${age} years`}</p>
+        <p className="text-sm text-muted-foreground">{age === null ? "Not added" : `${age} years`}</p>
       )}
     </EditableCard>
   );
@@ -394,7 +416,7 @@ function ListCard({
   onSave,
   ...edit
 }: EditProps & {
-  icon: ReactNode;
+  icon: typeof UserRound;
   title: string;
   description: string;
   items: { name: string; extra: string | null }[];
@@ -473,7 +495,7 @@ function ListCard({
             type="button"
             variant="outline"
             onClick={() => setRows((list) => [...list, newRow()])}
-            className="h-11 w-full rounded-xl"
+            className={`${pillButton} w-full`}
           >
             <Plus className="size-4" />
             {addLabel}
@@ -481,23 +503,22 @@ function ListCard({
         </>
       ) : items.length === 0 ? (
         <Empty>None added</Empty>
-      ) : chips ? (
-        <div className="flex flex-wrap gap-2">
+      ) : (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
           {items.map((item, i) => (
-            <span key={i} className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
+            <span
+              key={i}
+              className={
+                chips
+                  ? "rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary"
+                  : "rounded-full bg-muted px-3 py-1 text-sm"
+              }
+            >
               {item.name}
+              {item.extra && <span className="text-muted-foreground"> · {item.extra}</span>}
             </span>
           ))}
         </div>
-      ) : (
-        <ul className="divide-y divide-border">
-          {items.map((item, i) => (
-            <li key={i} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
-              <span className="font-medium">{item.name}</span>
-              {item.extra && <span className="text-right text-sm text-muted-foreground">{item.extra}</span>}
-            </li>
-          ))}
-        </ul>
       )}
     </EditableCard>
   );
@@ -517,7 +538,10 @@ function LocationCard() {
 
   useEffect(() => {
     if (!allowed) return;
-    api<Environment>("/environment").then((e) => setCity(e.city?.key ?? ""), () => undefined);
+    api<Environment>("/environment").then(
+      (e) => setCity(e.city?.key ?? ""),
+      () => undefined,
+    );
   }, [allowed]);
 
   async function setAllowed(granted: boolean) {
@@ -544,49 +568,52 @@ function LocationCard() {
   }
 
   return (
-    <Card id="location" className="scroll-mt-24">
-      <CardHeader>
-        <CardTitle>Location</CardTitle>
-        <CardDescription>
-          Used only for local weather and air-quality alerts. We save the city you pick, not your exact location.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {allowed ? (
-          <>
-            <Label htmlFor="city">Your city</Label>
-            <select
-              id="city"
-              value={city}
-              onChange={(e) => pickCity(e.target.value)}
-              className={`${inputClass} w-full border`}
-            >
-              <option value="" disabled>
-                Pick a city
+    <Tile id="location" className="scroll-mt-24 space-y-3">
+      <div className="flex items-start gap-3">
+        <IconBubble icon={MapPin} />
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h3 className="text-[0.95rem] font-semibold">Location</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Only for weather and air alerts. We save your city, not your exact location.
+          </p>
+        </div>
+      </div>
+      {allowed ? (
+        <>
+          <Label htmlFor="city" className="sr-only">
+            Your city
+          </Label>
+          <select
+            id="city"
+            value={city}
+            onChange={(e) => pickCity(e.target.value)}
+            className={`${inputClass} w-full border border-input`}
+          >
+            <option value="" disabled>
+              Pick a city
+            </option>
+            {cities.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.name}
               </option>
-              {cities.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="outline"
-              onClick={() => setAllowed(false)}
-              disabled={busy}
-              className="h-11 w-full rounded-xl"
-            >
-              Stop using my location
-            </Button>
-          </>
-        ) : (
-          <Button variant="outline" onClick={() => setAllowed(true)} disabled={busy} className="h-11 w-full rounded-xl">
-            {busy ? "Saving…" : "Allow location use"}
-          </Button>
-        )}
-        <FormError message={error} />
-      </CardContent>
-    </Card>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setAllowed(false)}
+            disabled={busy}
+            className="min-h-10 w-full text-sm font-medium text-muted-foreground"
+          >
+            Stop using my location
+          </button>
+        </>
+      ) : (
+        <Button variant="outline" onClick={() => setAllowed(true)} disabled={busy} className={`${pillButton} w-full`}>
+          {busy ? "Saving…" : "Allow location use"}
+        </Button>
+      )}
+      <FormError message={error} />
+    </Tile>
   );
 }
 
@@ -615,54 +642,51 @@ function AccountCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Account &amp; privacy</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Button variant="outline" onClick={signOut} disabled={busy} className="h-11 w-full rounded-xl">
-          Sign out
-        </Button>
+    <Tile className="divide-y divide-border p-0">
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={busy}
+        className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-[0.95rem] font-medium active:bg-muted/60"
+      >
+        <LogOut className="size-5 text-muted-foreground" aria-hidden />
+        Sign out
+      </button>
 
-        {!confirming ? (
-          <Button
-            variant="ghost"
-            onClick={() => setConfirming(true)}
-            disabled={busy}
-            className="h-11 w-full rounded-xl text-destructive hover:text-destructive"
-          >
-            Delete all my data
-          </Button>
-        ) : (
-          <div className="space-y-3 rounded-xl bg-destructive/10 p-4">
-            <p className="text-sm">
-              {me?.is_demo
-                ? "This resets the demo user: their profile, check-ins, band data, consent and sessions are deleted and they start fresh next time."
-                : "This permanently deletes your account, profile, check-ins, band data, city and consent records. It cannot be undone."}
-            </p>
-            <FormError message={error} />
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setConfirming(false)}
-                disabled={busy}
-                className="h-11 flex-1 rounded-xl"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={deleteEverything}
-                disabled={busy}
-                className="h-11 flex-1 rounded-xl"
-              >
-                {busy ? "Deleting…" : "Delete"}
-              </Button>
-            </div>
+      {!confirming ? (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          disabled={busy}
+          className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-[0.95rem] font-medium text-destructive active:bg-muted/60"
+        >
+          <Trash2 className="size-5" aria-hidden />
+          Delete all my data
+        </button>
+      ) : (
+        <div className="space-y-3 bg-destructive/5 p-4">
+          <p className="text-sm">
+            {me?.is_demo
+              ? "This resets the demo user: their profile, check-ins, band data, consent and sessions are deleted and they start fresh next time."
+              : "This permanently deletes your account, profile, check-ins, band data, city and consent records. It cannot be undone."}
+          </p>
+          <FormError message={error} />
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setConfirming(false)}
+              disabled={busy}
+              className={`${pillButton} flex-1`}
+            >
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={deleteEverything} disabled={busy} className={`${pillButton} flex-1`}>
+              {busy ? "Deleting…" : "Delete"}
+            </Button>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </Tile>
   );
 }
 
@@ -670,7 +694,7 @@ function ProfileSkeleton() {
   return (
     <div className="space-y-4" aria-label="Loading profile">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />
+        <div key={i} className="h-20 animate-pulse rounded-2xl bg-muted" />
       ))}
     </div>
   );
