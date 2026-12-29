@@ -147,14 +147,42 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    /* "none", not translateY(0): a kept transform would break position: fixed inside the screen */
+    transform: none;
   }
 }
 .screen-in {
-  animation: screen-in 220ms ease-out both;
+  animation: screen-in 220ms ease-out backwards; /* "backwards": once done it leaves no transform, so position: fixed keeps working */
 }
 @media (prefers-reduced-motion: reduce) {
   .screen-in {
     animation: none;
   }
+}
+
+/* Opening (splash) screen, used by components/auth-provider.tsx */
+@keyframes splash-beat {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.06); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.04); }
+}
+@keyframes splash-ring {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(1.6); opacity: 0; }
+}
+@keyframes splash-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+@keyframes splash-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.splash-beat { animation: splash-beat 1.6s ease-in-out infinite; }
+.splash-ring { animation: splash-ring 1.6s ease-out infinite; }
+.splash-dot { animation: splash-dot 1.2s ease-in-out infinite; }
+.splash-fade-in { animation: splash-fade-in 400ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .splash-beat, .splash-ring, .splash-dot, .splash-fade-in { animation: none; }
 }
