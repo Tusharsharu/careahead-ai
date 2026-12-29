@@ -4,8 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, Phone } from "lucide-react";
 import { FormError } from "@/components/form-field";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DemoTag, Tile } from "@/components/ui-kit";
 import { api, formatTime, type Answer, type CheckInDetail } from "@/lib/api";
 import { LEVEL_STYLE } from "@/lib/levels";
 import { cn } from "@/lib/utils";
@@ -28,7 +27,7 @@ export default function CheckInDetailPage() {
       return;
     }
     api<CheckInDetail>(`/check-ins/${id}`).then(setCheck, (e) =>
-      setError(e instanceof Error ? e.message : "Could not load this check.")
+      setError(e instanceof Error ? e.message : "Could not load this check."),
     );
   }, []);
 
@@ -37,16 +36,16 @@ export default function CheckInDetailPage() {
       <header className="sticky top-0 z-30 flex items-center gap-1 bg-background/95 px-2 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2 backdrop-blur">
         <Link
           href="/check-ins"
-          className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-primary active:scale-[0.98]"
+          className="flex min-h-11 items-center gap-1 rounded-full px-2 font-medium text-primary active:scale-[0.98]"
         >
           <ChevronLeft className="size-5" aria-hidden />
           Check-ins
         </Link>
       </header>
 
-      <div className="space-y-4 px-5 pb-4">
+      <div className="space-y-3 px-5 pb-4">
         <FormError message={error} />
-        {!check && !error && <div className="h-64 animate-pulse rounded-xl bg-muted" />}
+        {!check && !error && <div className="h-64 animate-pulse rounded-2xl bg-muted" />}
         {check && <Detail check={check} />}
       </div>
     </>
@@ -61,37 +60,35 @@ function Detail({ check }: { check: CheckInDetail }) {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Past check</h1>
+        <h1 className="text-[1.7rem] leading-tight font-bold tracking-tight">Past check</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{formatTime(check.created_at)}</p>
       </div>
 
-      <Card className={cn("ring-1", style.card)}>
-        <CardContent className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Icon className={cn("size-6", style.iconColor)} aria-hidden />
-            <h2 className="text-lg font-semibold">{style.title}</h2>
-          </div>
-          <p>{check.next_step}</p>
-          {red && (
-            <a
-              href="tel:112"
-              className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-red-600 text-lg font-semibold text-white active:scale-[0.98]"
-            >
-              <Phone className="size-5" aria-hidden />
-              Call 112
-            </a>
-          )}
-          {check.next_step.includes("14416") && (
-            <a
-              href="tel:14416"
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-red-300 bg-background font-semibold text-red-700 active:scale-[0.98]"
-            >
-              <Phone className="size-5" aria-hidden />
-              Call Tele-MANAS 14416
-            </a>
-          )}
-        </CardContent>
-      </Card>
+      <div className={cn("space-y-3 rounded-2xl p-4 ring-1", style.card)}>
+        <div className="flex items-center gap-2">
+          <Icon className={cn("size-6", style.iconColor)} aria-hidden />
+          <h2 className="text-lg font-semibold">{style.title}</h2>
+        </div>
+        <p>{check.next_step}</p>
+        {red && (
+          <a
+            href="tel:112"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-red-600 text-lg font-semibold text-white active:scale-[0.98]"
+          >
+            <Phone className="size-5" aria-hidden />
+            Call 112
+          </a>
+        )}
+        {check.next_step.includes("14416") && (
+          <a
+            href="tel:14416"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-white ring-1 ring-red-300 font-semibold text-red-700 active:scale-[0.98]"
+          >
+            <Phone className="size-5" aria-hidden />
+            Call Tele-MANAS 14416
+          </a>
+        )}
+      </div>
 
       <Section title="What you wrote">
         <p className="rounded-xl bg-muted/60 px-3 py-2.5 whitespace-pre-wrap">{check.message}</p>
@@ -127,7 +124,7 @@ function Detail({ check }: { check: CheckInDetail }) {
                   "shrink-0 text-sm font-medium",
                   a.answer === "yes" && "text-red-600",
                   a.answer === "not_sure" && "text-amber-600",
-                  a.answer === null && "text-muted-foreground"
+                  a.answer === null && "text-muted-foreground",
                 )}
               >
                 {a.answer ? ANSWER_TEXT[a.answer] : "Not asked"}
@@ -138,10 +135,7 @@ function Detail({ check }: { check: CheckInDetail }) {
       </Section>
 
       {check.reply && (
-        <Section
-          title="Reply"
-          badge={check.reply_source === "demo" ? <Badge variant="secondary">Demo</Badge> : undefined}
-        >
+        <Section title="Reply" badge={check.reply_source === "demo" ? <DemoTag /> : undefined}>
           <p className="whitespace-pre-wrap">{check.reply}</p>
           {check.reply_source === "demo" && (
             <p className="text-xs text-muted-foreground">Demo reply: made from fixed templates, not by a real AI.</p>
@@ -154,14 +148,20 @@ function Detail({ check }: { check: CheckInDetail }) {
           {check.follow_up && (
             <Row label="Follow-up">
               {check.follow_up.answer && check.follow_up.answer !== "replaced"
-                ? FOLLOW_UP_TEXT[check.follow_up.answer] ?? check.follow_up.answer
+                ? (FOLLOW_UP_TEXT[check.follow_up.answer] ?? check.follow_up.answer)
                 : check.follow_up.answer === "replaced"
                   ? "Replaced by a newer check"
                   : `Due ${formatTime(check.follow_up.due_at)}`}
             </Row>
           )}
           {check.review_status && (
-            <Row label="Doctor review (Demo)">
+            <Row
+              label={
+                <span className="flex items-center gap-1.5">
+                  Doctor review <DemoTag />
+                </span>
+              }
+            >
               <Link href="/doctor" className="text-primary underline-offset-4 hover:underline">
                 {REVIEW_TEXT[check.review_status]}
               </Link>
@@ -175,17 +175,17 @@ function Detail({ check }: { check: CheckInDetail }) {
 
 function Section({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="flex items-center gap-2">
-        <CardTitle>{title}</CardTitle>
+    <Tile className="space-y-3 text-[0.95rem]">
+      <h2 className="flex items-center gap-2 font-semibold">
+        {title}
         {badge}
-      </CardHeader>
-      <CardContent className="space-y-3">{children}</CardContent>
-    </Card>
+      </h2>
+      {children}
+    </Tile>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
       <span className="text-muted-foreground">{label}</span>
